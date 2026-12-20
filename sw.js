@@ -1,5 +1,5 @@
 // Cache offline do RITMO. Aumente a versão quando mudar arquivos estáticos.
-var CACHE = "ritmo-cache-v3";
+var CACHE = "ritmo-cache-v4";
 var ASSETS = [
   "./",
   "./index.html",

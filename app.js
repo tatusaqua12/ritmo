@@ -3,6 +3,8 @@
   var D = window.RITMO, TZ = "America/Cancun", KEY = "ritmo:v1";
   var view = document.getElementById("view");
   var CHK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4 6.5 11.7 12.8 4.8"/></svg>';
+  var CHEV = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 6.2 3.5 3.6 3.5-3.6"/></svg>';
+  var openDesc = {};
 
   // ---------- utilidades ----------
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -74,11 +76,15 @@
       var isNow = i === b.cur; if (isNow) cls.push("now");
       var on = dd.agenda.indexOf(i) > -1; if (on) cls.push("done");
       var dur = fmtDur(a[0], a[1]);
+      var desc = a[4] || "", isOpen = !!openDesc[i];
+      if (isOpen) cls.push("open");
       return '<li class="' + cls.join(" ") + '" data-k="' + a[3] + '">' +
         '<div class="tcol"><span class="t num">' + a[0] + "</span>" + (dur ? '<span class="dur num">' + dur + "</span>" : "") + "</div>" +
         '<div class="rail"><span class="dot"></span></div>' +
         '<div class="body"><span class="n">' + esc(a[2]) + "</span>" +
-        (isNow ? '<div class="now-tag"><span class="pill">Agora</span><span class="now-line"></span></div>' : "") + "</div>" +
+        (isNow ? '<div class="now-tag"><span class="pill">Agora</span><span class="now-line"></span></div>' : "") +
+        (desc ? '<button type="button" class="desc-btn' + (isOpen ? " on" : "") + '" data-act="desc" data-i="' + i + '" aria-expanded="' + (isOpen ? "true" : "false") + '">' + (isOpen ? "Ocultar detalhes" : "Ver detalhes") + CHEV + "</button>" : "") +
+        (desc && isOpen ? '<p class="desc-txt">' + esc(desc) + "</p>" : "") + "</div>" +
         '<button type="button" class="tick round' + (on ? " on" : "") + '" data-act="ag" data-i="' + i + '" aria-label="Marcar ' + esc(a[2]) + '">' + (on ? CHK : "") + "</button></li>";
     }).join("");
 
@@ -338,6 +344,7 @@
       case "goto": return go(a.dataset.tab);
       case "share": return share();
       case "ag": { var dd = dia(D.data), i = +a.dataset.i, k = dd.agenda.indexOf(i); if (k > -1) dd.agenda.splice(k, 1); else dd.agenda.push(i); break; }
+      case "desc": { var di = +a.dataset.i; openDesc[di] = !openDesc[di]; renderHoje(); return; }
       case "hab": { var h = dia().habitos; h[a.dataset.id] = !h[a.dataset.id]; break; }
       case "ck": { var c = dia().checkin, v = +a.dataset.v; c[a.dataset.k] = c[a.dataset.k] === v ? undefined : v; break; }
       case "start": startWorkout(a.dataset.id); return;
