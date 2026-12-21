@@ -155,6 +155,7 @@
       '<section class="card">' +
         '<div class="card-head"><h2>Atalhos rápidos</h2></div>' +
         '<div class="chip-scroll">' +
+          '<button type="button" class="chip shortcut" data-act="goto" data-tab="manha">' + A.icon("tab_manha", { size: 16 }) + ' Manhã</button>' +
           '<button type="button" class="chip shortcut" data-act="quick-train">' + A.icon("play", { size: 16 }) + ' Treinar</button>' +
           '<button type="button" class="chip shortcut" data-act="quick-water">' + A.icon("agua", { size: 16 }) + ' +250 ml</button>' +
           '<button type="button" class="chip shortcut" data-act="goto" data-tab="dieta">' + A.icon("check", { size: 16 }) + ' Refeição</button>' +

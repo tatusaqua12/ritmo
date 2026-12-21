@@ -1,5 +1,6 @@
-// Cache offline do RITMO 2.0. Aumente a versão quando mudar arquivos estáticos.
-var CACHE = "ritmo-cache-v7";
+// Cache offline do RITMO 2.1. Aumente a versão quando mudar arquivos estáticos.
+var CACHE = "ritmo-cache-v8";
+var MEDIA = "ritmo-media-v1"; // Não começa com "ritmo-cache-": sobrevive às trocas de versão do app
 var ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +12,7 @@ var ASSETS = [
   "./diet.js",
   "./app-core.js",
   "./tab-hoje.js",
+  "./tab-manha.js",
   "./tab-treino.js",
   "./tab-dieta.js",
   "./tab-habitos.js",
@@ -34,6 +36,7 @@ var NETWORK_FIRST = [
   "/diet.js",
   "/app-core.js",
   "/tab-hoje.js",
+  "/tab-manha.js",
   "/tab-treino.js",
   "/tab-dieta.js",
   "/tab-habitos.js",
@@ -66,6 +69,26 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // GIFs de demonstração: cache-first sob demanda em cache separado (ritmo-media-v1)
+  // Chave consistente (origin + pathname) funciona tanto em "/" quanto em "/ritmo/".
+  if (/\/assets\/[^/]+\.gif$/.test(url.pathname)) {
+    var mediaKey = url.origin + url.pathname;
+    e.respondWith(
+      caches.open(MEDIA).then(function (c) {
+        return c.match(mediaKey).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (res) {
+            if (res && res.ok) c.put(mediaKey, res.clone());
+            return res;
+          }).catch(function () {
+            return new Response("", { status: 504 });
+          });
+        });
+      })
+    );
+    return;
+  }
 
   if (req.mode === "navigate") {
     e.respondWith(

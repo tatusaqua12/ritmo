@@ -1,5 +1,6 @@
 /*!
- * RITMO 2.0 · svg-kit.js
+ * RITMO 2.1 · svg-kit.js (2.1 = +14 ícones: tab_manha, caminhada, termometro, demo, ampliar, tabela,
+ *   calculo, pesagem, pote, lista, semana, monitor, cadeira, link. API e ícones da 2.0 intactos.)
  * Kit de SVG inline, 100% offline, sem dependências. ES5 (roda em qualquer navegador do PWA).
  * Expõe: window.RITMO_SVG
  *
@@ -287,20 +288,21 @@
 
   function muscleThumb(group, opts) {
     opts = opts || {};
-    var size = opts.size || 48, title = opts.title === undefined ? (GROUPS[group] || group) : opts.title;
-    if (SPECIAL_THUMBS[group]) {
+    var own = Object.prototype.hasOwnProperty;
+    var size = opts.size || 48, title = opts.title === undefined ? (own.call(GROUPS, group) ? GROUPS[group] : group) : opts.title;
+    if (own.call(SPECIAL_THUMBS, group)) {
       return svgOpen("rs-thumb rs-thumb-" + group, "0 0 64 64", size, title) + tile("0 0 64 64") + SPECIAL_THUMBS[group]() + "</svg>";
     }
     var ops = {};
     function addGroup(g, strong, weak) {
-      var map = GROUP_REGIONS[g] || {};
+      var map = own.call(GROUP_REGIONS, g) ? GROUP_REGIONS[g] : {};
       Object.keys(map).forEach(function (r) { ops[r] = Math.max(ops[r] || 0, map[r] >= 0.8 ? strong : weak); });
     }
     (opts.secondary || []).forEach(function (g) { addGroup(g, 0.42, 0.42); });
     addGroup(group, 1, 0.42);
     function op(r) { return ops[r] || 0; }
 
-    if (group === "corpo_todo" || !THUMB_VIEW[group]) {
+    if (group === "corpo_todo" || !own.call(THUMB_VIEW, group)) {
       var vbA = "-4 -6 218 218";
       return svgOpen("rs-thumb rs-thumb-" + group, vbA, size, title) + tile(vbA) +
         figure("front", group === "corpo_todo" ? function () { return 0.85; } : op, 0) +
@@ -372,7 +374,22 @@
     enviar: '<path d="M12 15V3.5M7 8.5l5-5 5 5M4 20.5h16"/>',
     alerta: '<path d="M12 3.6 21 19.5H3L12 3.6Z"/><path d="M12 10v4.2M12 17v.1" stroke-width="2"/>',
     info: '<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2M12 7.9v.1" stroke-width="2"/>',
-    config: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'
+    config: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+    // ---- 2.1 (plano real: aba Manhã, cozinha, referências) ----
+    tab_manha: '<path d="M2.5 17h19M5.5 17a6.5 6.5 0 0 1 13 0M8 20.5h8"/><path d="M12 2.5v5M9.6 4.9 12 2.5l2.4 2.4M3.8 10.2l1.7 1.2M20.2 10.2l-1.7 1.2" stroke-width="1.6"/>',
+    caminhada: '<circle cx="13.6" cy="4.2" r="2"/><path d="M12.6 7.6 10.2 13l3.4 2.6 1.4 5.4M10.2 13 7.6 21M12.4 8.4l3.2 3 2.8.8M12.6 7.6 9.2 9.4l-1.5 3.1"/>',
+    termometro: '<path d="M10 14.6V5a2 2 0 0 1 4 0v9.6a4 4 0 1 1-4 0Z"/><path d="M12 16.6V9.5" stroke-width="2"/><path d="M17.2 6h2.3M17.2 9.5h2.3M17.2 13h2.3" stroke-width="1.5"/>',
+    demo: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M10 9.3v5.4l4.6-2.7L10 9.3Z"/>',
+    ampliar: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    tabela: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
+    calculo: '<rect x="5" y="2.8" width="14" height="18.4" rx="2.6"/><rect x="8" y="5.8" width="8" height="3.6" rx=".8"/><path d="M8.6 13h.1M12 13h.1M15.4 13h.1M8.6 16.8h.1M12 16.8h.1M15.4 16.8h.1" stroke-width="2.2"/>',
+    pesagem: '<rect x="3.5" y="4" width="17" height="16.5" rx="3.4"/><path d="M8.2 9.6a5 5 0 0 1 7.6 0M12 12.4l1.8-2.6"/>',
+    pote: '<path d="M4.2 10h15.6l-1.2 8.2a2.4 2.4 0 0 1-2.4 2.1H7.8a2.4 2.4 0 0 1-2.4-2.1L4.2 10Z"/><path d="M3 10h18M6.8 10V7.4a1.8 1.8 0 0 1 1.8-1.8h6.8a1.8 1.8 0 0 1 1.8 1.8V10"/>',
+    lista: '<path d="M10 6.5h10M10 12h10M10 17.5h10M3.8 6.6l1.3 1.3 2.4-2.6M3.8 12.1l1.3 1.3 2.4-2.6"/><circle cx="5.6" cy="17.5" r="1.3"' + F + '/>',
+    semana: '<rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/><path d="M3.5 9.6h17M8 3v3.6M16 3v3.6"/><path d="M7.2 13.4h.1M10.4 13.4h.1M13.6 13.4h.1M16.8 13.4h.1M7.2 16.8h.1M10.4 16.8h.1M13.6 16.8h.1" stroke-width="2.2"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    cadeira: '<path d="M7.5 3.5V13M7.5 13h10v8M7.5 13v8M7.5 17h10"/>',
+    link: '<path d="M14 4h6v6M20 4l-8.5 8.5M18 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.5"/>'
   };
 
   function icon(name, opts) {
@@ -448,7 +465,7 @@
 
   // ------------------------------------------------------------------
   root.RITMO_SVG = {
-    version: "2.0.0",
+    version: "2.1.0",
     GROUPS: GROUPS,
     GROUP_ORDER: GROUP_ORDER,
     EQUIP: EQUIP,

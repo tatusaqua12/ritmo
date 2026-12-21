@@ -9,7 +9,10 @@
   var DEFAULT_KNEE = "Se o joelho doer, tire o exercício que provoca. Se persistir, procure avaliação profissional.";
   var DEFAULT_METAS = { kcal: 2700, p: 180, c: 315, g: 80, treinosSemana: 5, treinosMax: 6, agua: 3000 };
   var ALLOWED_CATS = { foco: 1, comida: 1, mov: 1, admin: 1, treino: 1, casa: 1, descanso: 1, sono: 1 };
-  var TABS = ["hoje", "treino", "dieta", "habitos", "checkin"];
+  var TABS = ["hoje", "manha", "treino", "dieta", "habitos", "checkin"];
+  var MANHA_MOB_IDS = ["circulos", "gato_vaca", "rotacao", "dobradica", "tornozelo"];
+  var MANHA_CALI_IDS = ["barra_fixa", "paralelas", "elevacao_joelhos_barra"];
+  var MANHA_FOCOS = { costas: 1, peito: 1, pernas: 1, outro: 1, descanso: 1 };
   var WEEK_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
   var ESCALAS = [
     ["energia", "Energia", ["muito baixa", "baixa", "ok", "boa", "ótima"]],
@@ -24,6 +27,8 @@
   A.WEEK_SHORT = WEEK_SHORT;
   A.ESCALAS = ESCALAS;
   A.TABS = TABS;
+  A.MANHA_MOB_IDS = MANHA_MOB_IDS;
+  A.MANHA_CALI_IDS = MANHA_CALI_IDS;
   A.tabs = {};
   A.ringsAnimatedOnce = false;
   A.justMigrated = false;
@@ -146,6 +151,23 @@
     return (new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7; // 0 = segunda
   }
   function weekStart(iso) { return addDays(iso || today(), -dow(iso || today())); }
+  function isoWeekKey(iso) {
+    if (!isValidIso(iso)) iso = today();
+    var d = new Date(iso + "T12:00:00Z"), day = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - day + 3);
+    var y = d.getUTCFullYear(), j = new Date(Date.UTC(y, 0, 4));
+    var w = 1 + Math.round(((d - j) / 864e5 - 3 + ((j.getUTCDay() + 6) % 7)) / 7);
+    return y + "-W" + String(w).padStart(2, "0");
+  }
+  function mondayOfIsoWeek(key) {
+    var m = /^(\d{4})-W(\d{2})$/.exec(String(key || ""));
+    if (!m) return weekStart(today());
+    var y = +m[1], w = +m[2];
+    var jan4 = new Date(Date.UTC(y, 0, 4));
+    var jan4Dow = (jan4.getUTCDay() + 6) % 7;
+    var mon1 = new Date(jan4.getTime() - jan4Dow * 864e5);
+    return new Date(mon1.getTime() + (w - 1) * 7 * 864e5).toISOString().slice(0, 10);
+  }
   function fmtDate(iso, opt) {
     if (!isValidIso(iso)) return "";
     return new Date(iso + "T12:00:00Z").toLocaleDateString("pt-BR", Object.assign({ timeZone: "UTC" }, opt || { weekday: "short", day: "2-digit", month: "2-digit" }));
@@ -164,7 +186,8 @@
   A.safeCat = safeCat; A.safeGroup = safeGroup; A.safeEquip = safeEquip; A.vibrate = vibrate;
   A.parts = parts; A.today = today; A.toMin = toMin; A.fmtDur = fmtDur;
   A.isValidIso = isValidIso; A.addDays = addDays; A.diffDays = diffDays; A.dow = dow;
-  A.weekStart = weekStart; A.fmtDate = fmtDate; A.fmtShortDM = fmtShortDM; A.reducedMotion = reducedMotion;
+  A.weekStart = weekStart; A.isoWeekKey = isoWeekKey; A.mondayOfIsoWeek = mondayOfIsoWeek;
+  A.fmtDate = fmtDate; A.fmtShortDM = fmtShortDM; A.reducedMotion = reducedMotion;
 
   // ---------- exercício lookup ----------
   var LIB = [];
@@ -189,8 +212,9 @@
 
   function emptyV2() {
     var d = D();
+    var dt = A.DIET_DATA();
     return {
-      meta: { schema: 2, criadoEm: Date.now(), migradoDe: null, migradoEm: null, ultimoBackup: null },
+      meta: { schema: 2, rev: "2.1", criadoEm: Date.now(), migradoDe: null, migradoEm: null, ultimoBackup: null },
       config: {
         tema: "dark",
         descansoPadrao: 90,
@@ -198,14 +222,18 @@
         dieta: {
           modoPadrao: d.dieta.modo === "3" ? "3" : "4",
           whey: !!d.dieta.whey,
-          aguaMeta: parseNum(d.metas.agua) || A.DIET_DATA().aguaMeta || 3000
+          aguaMeta: parseNum(d.metas.agua) || dt.aguaMeta || 3000,
+          plano: dt.versaoPlano || "pdf-2026-12-17"
         },
+        manha: { gifsOffline: false },
+        cozinha: { ultimaTemp: null, beterrabaPronta: true },
         habitosCustom: [],
         habitosOcultos: [],
         habitosOrdem: [],
         ultimaAba: "hoje"
       },
       dias: {},
+      semanas: {},
       exPessoais: [],
       exOverrides: {},
       rotinas: [],
@@ -216,6 +244,93 @@
       compras: [],
       preparos: []
     };
+  }
+
+  function emptyManha() {
+    var feitos = {};
+    MANHA_MOB_IDS.forEach(function (id) { feitos[id] = false; });
+    return {
+      foco: null,
+      focoAuto: true,
+      musculacaoManha: false,
+      inicio: null,
+      caminhada: { min: null, cronoInicio: null },
+      mobilidade: { feitos: feitos, timerFim: null, timerOk: false },
+      inclinacao: { cadeira: [false, false, false, false], chao: 0 },
+      calistenia: { barra_fixa: [], paralelas: [], elevacao_joelhos_barra: [] },
+      pausas: 0
+    };
+  }
+
+  function sanitizeManha(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var m = emptyManha();
+    m.foco = (typeof raw.foco === "string" && hasOwn.call(MANHA_FOCOS, raw.foco)) ? raw.foco : null;
+    m.focoAuto = raw.focoAuto === undefined ? true : !!raw.focoAuto;
+    m.musculacaoManha = !!raw.musculacaoManha;
+    m.inicio = (raw.inicio != null && isFinite(+raw.inicio) && +raw.inicio > 0) ? +raw.inicio : null;
+    if (raw.caminhada && typeof raw.caminhada === "object") {
+      var cm = parseNum(raw.caminhada.min);
+      m.caminhada.min = (cm != null && cm >= 0) ? clamp(Math.round(cm), 0, 600) : null;
+      var ci = +raw.caminhada.cronoInicio;
+      m.caminhada.cronoInicio = (raw.caminhada.cronoInicio != null && isFinite(ci) && ci > 0) ? ci : null;
+    }
+    if (raw.mobilidade && typeof raw.mobilidade === "object") {
+      if (raw.mobilidade.feitos && typeof raw.mobilidade.feitos === "object") {
+        MANHA_MOB_IDS.forEach(function (id) { m.mobilidade.feitos[id] = !!raw.mobilidade.feitos[id]; });
+      }
+      var tf = +raw.mobilidade.timerFim;
+      m.mobilidade.timerFim = (raw.mobilidade.timerFim != null && isFinite(tf) && tf > 0) ? tf : null;
+      m.mobilidade.timerOk = !!raw.mobilidade.timerOk;
+    }
+    if (raw.inclinacao && typeof raw.inclinacao === "object") {
+      var cad = Array.isArray(raw.inclinacao.cadeira) ? raw.inclinacao.cadeira : [];
+      m.inclinacao.cadeira = [0, 1, 2, 3].map(function (i) { return !!cad[i]; });
+      var ch = parseNum(raw.inclinacao.chao);
+      m.inclinacao.chao = ch != null ? clamp(Math.round(ch), 0, 5) : 0;
+    }
+    if (raw.calistenia && typeof raw.calistenia === "object") {
+      MANHA_CALI_IDS.forEach(function (cid) {
+        var arr = raw.calistenia[cid];
+        m.calistenia[cid] = Array.isArray(arr) ? arr.map(parseNum).filter(function (v) { return v != null && v >= 1; }).map(function (v) { return clamp(Math.round(v), 1, 100); }) : [];
+      });
+    }
+    var p = parseNum(raw.pausas);
+    m.pausas = p != null ? clamp(Math.round(p), 0, 99) : 0;
+    return m;
+  }
+
+  function sanitizeRefeicao(raw) {
+    if (!raw || typeof raw !== "object") return {};
+    var out = { feita: !!raw.feita };
+    if (typeof raw.opcaoId === "string") out.opcaoId = raw.opcaoId.slice(0, 80);
+    else if (raw.opcaoId === null) out.opcaoId = null;
+    if (typeof raw.hora === "string" && raw.hora) out.hora = raw.hora.slice(0, 10);
+    if (raw.livre) out.livre = true;
+    if (raw.kcalEst !== undefined && raw.kcalEst !== null && raw.kcalEst !== "") {
+      var ke = parseNum(raw.kcalEst);
+      if (ke != null && ke >= 0) out.kcalEst = ke;
+    } else if (raw.kcalEst === "") {
+      out.kcalEst = "";
+    }
+    if (raw.macros && typeof raw.macros === "object") {
+      var mk = parseNum(raw.macros.kcal), mp = parseNum(raw.macros.p), mc = parseNum(raw.macros.c), mg = parseNum(raw.macros.g);
+      if (mk != null && mp != null && mc != null && mg != null) {
+        out.macros = { kcal: mk, p: mp, c: mc, g: mg, est: !!raw.macros.est };
+      }
+    }
+    if (raw.troca && typeof raw.troca === "object" && typeof raw.troca.de === "string" && typeof raw.troca.para === "string") {
+      var tg = parseNum(raw.troca.gramas);
+      out.troca = {
+        de: raw.troca.de.slice(0, 80),
+        para: raw.troca.para.slice(0, 80),
+        gramas: tg != null ? clamp(round1(tg), 0, 5000) : 0,
+        est: !!raw.troca.est
+      };
+    } else if (raw.troca === null) {
+      out.troca = null;
+    }
+    return out;
   }
 
   function sanitizeDia(raw) {
@@ -236,23 +351,51 @@
     }
     var dieta = null;
     if (d.dieta && typeof d.dieta === "object") {
+      var refs = {};
+      if (d.dieta.refeicoes && typeof d.dieta.refeicoes === "object") {
+        Object.keys(d.dieta.refeicoes).forEach(function (mid) {
+          if (mid === "__proto__" || mid === "constructor" || mid === "prototype") return;
+          refs[mid] = sanitizeRefeicao(d.dieta.refeicoes[mid]);
+        });
+      }
+      var extras = Array.isArray(d.dieta.extras) ? d.dieta.extras.filter(function (ex) {
+        return ex && typeof ex === "object" && typeof ex.nome === "string";
+      }).map(function (ex) {
+        return {
+          id: typeof ex.id === "string" ? ex.id : uid("x_"),
+          foodId: typeof ex.foodId === "string" ? ex.foodId : null,
+          nome: ex.nome.slice(0, 160),
+          estado: typeof ex.estado === "string" ? ex.estado : null,
+          gramas: parseNum(ex.gramas),
+          unidades: parseNum(ex.unidades),
+          porcoes: parseNum(ex.porcoes) || 1,
+          est: ex.est !== false,
+          kcal: parseNum(ex.kcal) || 0,
+          p: parseNum(ex.p) || 0,
+          c: parseNum(ex.c) || 0,
+          g: parseNum(ex.g) || 0,
+          refeicao: typeof ex.refeicao === "string" ? ex.refeicao : null
+        };
+      }) : [];
       dieta = {
         modo: d.dieta.modo === "3" ? "3" : "4",
-        refeicoes: d.dieta.refeicoes && typeof d.dieta.refeicoes === "object" ? d.dieta.refeicoes : {},
-        extras: Array.isArray(d.dieta.extras) ? d.dieta.extras : [],
+        refeicoes: refs,
+        extras: extras,
         agua: d.dieta.agua && typeof d.dieta.agua === "object" ? {
           ml: Math.max(0, +d.dieta.agua.ml || 0),
           log: Array.isArray(d.dieta.agua.log) ? d.dieta.agua.log.filter(function (x) { return +x > 0; }).map(Number) : []
         } : { ml: 0, log: [] },
         livre: typeof d.dieta.livre === "string" ? d.dieta.livre : null
       };
+      if (typeof d.dieta.whey === "boolean") dieta.whey = d.dieta.whey;
     }
     return {
       agenda: ag,
       habitos: hab,
       checkin: ck,
       entrega: typeof d.entrega === "string" ? d.entrega : "",
-      dieta: dieta
+      dieta: dieta,
+      manha: sanitizeManha(d.manha)
     };
   }
 
@@ -291,6 +434,7 @@
     var r = raw && typeof raw === "object" ? raw : {};
     if (r.meta && typeof r.meta === "object") {
       s.meta.schema = 2;
+      s.meta.rev = typeof r.meta.rev === "string" ? r.meta.rev.slice(0, 16) : "2.1";
       s.meta.criadoEm = +r.meta.criadoEm || Date.now();
       s.meta.migradoDe = typeof r.meta.migradoDe === "string" ? r.meta.migradoDe : null;
       s.meta.migradoEm = r.meta.migradoEm ? +r.meta.migradoEm : null;
@@ -312,6 +456,24 @@
         s.config.dieta.modoPadrao = r.config.dieta.modoPadrao === "3" ? "3" : "4";
         s.config.dieta.whey = !!r.config.dieta.whey;
         s.config.dieta.aguaMeta = clamp(Math.round(+r.config.dieta.aguaMeta || s.config.dieta.aguaMeta || 3000), 500, 10000);
+        if (typeof r.config.dieta.plano === "string" && r.config.dieta.plano) {
+          s.config.dieta.plano = r.config.dieta.plano.slice(0, 40);
+        }
+      }
+      if (r.config.manha && typeof r.config.manha === "object") {
+        s.config.manha.gifsOffline = !!r.config.manha.gifsOffline;
+      }
+      if (r.config.cozinha && typeof r.config.cozinha === "object") {
+        if (typeof r.config.cozinha.beterrabaPronta === "boolean") {
+          s.config.cozinha.beterrabaPronta = r.config.cozinha.beterrabaPronta;
+        }
+        var ut = r.config.cozinha.ultimaTemp;
+        if (ut && typeof ut === "object") {
+          var tc = parseNum(ut.c);
+          if (tc != null && tc >= -10 && tc <= 30 && isValidIso(ut.data)) {
+            s.config.cozinha.ultimaTemp = { c: round1(tc), data: ut.data };
+          }
+        }
       }
       s.config.habitosCustom = Array.isArray(r.config.habitosCustom) ? r.config.habitosCustom.filter(function (h) {
         return h && typeof h.id === "string" && typeof h.nome === "string" && h.nome.trim();
@@ -323,6 +485,34 @@
     if (r.dias && typeof r.dias === "object") {
       Object.keys(r.dias).forEach(function (iso) {
         if (isValidIso(iso)) s.dias[iso] = sanitizeDia(r.dias[iso]);
+      });
+    }
+    if (r.semanas && typeof r.semanas === "object") {
+      Object.keys(r.semanas).forEach(function (wk) {
+        if (!/^\d{4}-W\d{2}$/.test(wk)) return;
+        var rawWk = r.semanas[wk];
+        if (!rawWk || typeof rawWk !== "object") return;
+        var rawDias = Array.isArray(rawWk.dias) ? rawWk.dias : [];
+        var normDias = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+          var item = rawDias[i] && typeof rawDias[i] === "object" ? rawDias[i] : {};
+          return {
+            manha: typeof item.manha === "string" ? item.manha.slice(0, 200) : null,
+            musculacao: typeof item.musculacao === "string" ? item.musculacao.slice(0, 200) : null,
+            sentir: typeof item.sentir === "string" ? item.sentir.slice(0, 200) : ""
+          };
+        });
+        var comp = {};
+        if (rawWk.compras && typeof rawWk.compras === "object") {
+          Object.keys(rawWk.compras).forEach(function (ck) {
+            if (ck === "__proto__" || ck === "constructor" || ck === "prototype") return;
+            if (typeof rawWk.compras[ck] === "boolean") comp[ck] = rawWk.compras[ck];
+          });
+        }
+        s.semanas[wk] = {
+          inicio: isValidIso(rawWk.inicio) ? rawWk.inicio : mondayOfIsoWeek(wk),
+          dias: normDias,
+          compras: comp
+        };
       });
     }
     s.exPessoais = Array.isArray(r.exPessoais) ? r.exPessoais.filter(function (e) {
@@ -341,7 +531,15 @@
         criadoEm: +e.criadoEm || Date.now()
       };
     }) : [];
-    s.exOverrides = r.exOverrides && typeof r.exOverrides === "object" ? r.exOverrides : {};
+    var cleanOverrides = {};
+    if (r.exOverrides && typeof r.exOverrides === "object") {
+      Object.keys(r.exOverrides).forEach(function (k) {
+        if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+        var ov = r.exOverrides[k];
+        if (ov && typeof ov === "object") cleanOverrides[k] = ov;
+      });
+    }
+    s.exOverrides = cleanOverrides;
     s.rotinas = Array.isArray(r.rotinas) ? r.rotinas.filter(function (rt) {
       return rt && typeof rt.nome === "string";
     }).map(function (rt) {
@@ -436,7 +634,21 @@
         } : { fim: 0, total: 90, exIdx: 0 }
       };
     }
-    s.alimentos = Array.isArray(r.alimentos) ? r.alimentos.filter(function (f) { return f && typeof f === "object" && f.id && f.nome; }) : [];
+    s.alimentos = Array.isArray(r.alimentos) ? r.alimentos.filter(function (f) {
+      return f && typeof f === "object" && typeof f.id === "string" && f.id &&
+        f.id !== "__proto__" && f.id !== "constructor" && f.id !== "prototype" && f.nome;
+    }).map(function (f) {
+      var copy = Object.assign({}, f);
+      if (f.per100 && typeof f.per100 === "object") {
+        var cleanP = {};
+        Object.keys(f.per100).forEach(function (pk) {
+          if (pk === "__proto__" || pk === "constructor" || pk === "prototype") return;
+          if (f.per100[pk] && typeof f.per100[pk] === "object") cleanP[pk] = f.per100[pk];
+        });
+        copy.per100 = cleanP;
+      }
+      return copy;
+    }) : [];
     s.despensa = Array.isArray(r.despensa) ? r.despensa.filter(function (x) { return x && typeof x === "object" && x.id && x.item; }).map(function (x) {
       var loc = x.local === "armario" || x.local === "congelador" ? x.local : "frigobar";
       return {
@@ -659,19 +871,24 @@
 
   var saveTimer = null;
   A.S = load();
-  A.save = function () { clearTimeout(saveTimer); return saveRaw(A.S); };
+  A.save = function () { clearTimeout(saveTimer); saveTimer = null; return saveRaw(A.S); };
   A.saveDebounced = function () {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () { saveRaw(A.S); }, 250);
+    saveTimer = setTimeout(function () { saveTimer = null; saveRaw(A.S); }, 250);
   };
+  if (root && typeof root.addEventListener === "function") {
+    root.addEventListener("pagehide", function () { if (saveTimer) A.save(); });
+  }
   A.migrateV1 = migrateV1;
   A.normalizeV2 = normalizeV2;
+  A.sanitizeDia = sanitizeDia;
+  A.emptyManha = emptyManha;
 
   // ---------- dia & metas ----------
   function dia(iso) {
     iso = isValidIso(iso) ? iso : today();
     if (!A.S.dias[iso]) {
-      A.S.dias[iso] = { agenda: [], habitos: {}, checkin: {}, entrega: "", dieta: null };
+      A.S.dias[iso] = { agenda: [], habitos: {}, checkin: {}, entrega: "", dieta: null, manha: null };
     }
     return A.S.dias[iso];
   }
@@ -680,6 +897,7 @@
     if (!d.dieta) {
       d.dieta = {
         modo: A.S.config.dieta.modoPadrao === "3" ? "3" : "4",
+        whey: !!A.S.config.dieta.whey,
         refeicoes: {},
         extras: [],
         agua: { ml: 0, log: [] },
@@ -692,6 +910,42 @@
     if (!Array.isArray(d.dieta.agua.log)) d.dieta.agua.log = [];
     return d.dieta;
   }
+  function ensureDiaManha(iso) {
+    var d = dia(iso);
+    if (!d.manha || typeof d.manha !== "object") {
+      d.manha = emptyManha();
+    }
+    return d.manha;
+  }
+  function ensureSemana(isoOrKey) {
+    var key = /^\d{4}-W\d{2}$/.test(String(isoOrKey || "")) ? isoOrKey : isoWeekKey(isoOrKey || today());
+    if (!A.S.semanas || typeof A.S.semanas !== "object") A.S.semanas = {};
+    if (!A.S.semanas[key]) {
+      A.S.semanas[key] = {
+        inicio: mondayOfIsoWeek(key),
+        dias: [0, 1, 2, 3, 4, 5, 6].map(function () { return { manha: null, musculacao: null, sentir: "" }; }),
+        compras: {}
+      };
+    }
+    var wk = A.S.semanas[key];
+    if (!isValidIso(wk.inicio)) wk.inicio = mondayOfIsoWeek(key);
+    if (!Array.isArray(wk.dias) || wk.dias.length !== 7) {
+      wk.dias = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+        var cur = Array.isArray(wk.dias) && wk.dias[i] ? wk.dias[i] : {};
+        return { manha: typeof cur.manha === "string" ? cur.manha : null, musculacao: typeof cur.musculacao === "string" ? cur.musculacao : null, sentir: typeof cur.sentir === "string" ? cur.sentir : "" };
+      });
+    }
+    if (!wk.compras || typeof wk.compras !== "object") wk.compras = {};
+    return { key: key, data: wk };
+  }
+  function dayWhey(iso) {
+    var d = A.S.dias[iso || today()];
+    if (d && d.dieta && typeof d.dieta.whey === "boolean") return d.dieta.whey;
+    return !!(A.S.config && A.S.config.dieta && A.S.config.dieta.whey);
+  }
+  A.ensureDiaManha = ensureDiaManha;
+  A.ensureSemana = ensureSemana;
+  A.dayWhey = dayWhey;
   function getMetas() {
     var dm = D().metas;
     var base = {
@@ -901,10 +1155,122 @@
   A.lastSetsForEx = lastSetsForEx; A.weekTrainings = weekTrainings;
   A.heatFromSessionList = heatFromSessionList; A.weekHeat = weekHeat; A.lastKneeCheckin = lastKneeCheckin;
 
+  // ---------- manhã helpers ----------
+  function focoFromExercises(exList) {
+    var buckets = { costas: 0, peito: 0, pernas: 0, outro: 0 };
+    var count = 0;
+    (exList || []).forEach(function (ex) {
+      var meta = exById(ex.exId) || ex;
+      var g = meta.grupo;
+      if (!g) return;
+      count++;
+      if (g === "costas" || g === "biceps") buckets.costas++;
+      else if (g === "peito" || g === "triceps" || g === "ombros") buckets.peito++;
+      else if (g === "quadriceps" || g === "posterior" || g === "gluteos" || g === "panturrilha") buckets.pernas++;
+      else buckets.outro++;
+    });
+    if (!count) return null;
+    var best = "outro", bestN = -1;
+    ["costas", "peito", "pernas", "outro"].forEach(function (k) {
+      if (buckets[k] > bestN) { best = k; bestN = buckets[k]; }
+    });
+    return best;
+  }
+  function detectFocoManha(iso) {
+    iso = isValidIso(iso) ? iso : today();
+    if (A.S.ativo && A.S.ativo.data === iso && Array.isArray(A.S.ativo.exercicios) && A.S.ativo.exercicios.length) {
+      var f1 = focoFromExercises(A.S.ativo.exercicios);
+      if (f1) {
+        var dt = new Date(A.S.ativo.inicio || Date.now());
+        var hm = parts(dt).hm;
+        return { foco: f1, fonte: (A.S.ativo.rotina || "Treino ativo") + " (iniciado " + hm + ")" };
+      }
+    }
+    var sesHoje = (A.S.sessoes || []).filter(function (s) { return s.data === iso; });
+    if (sesHoje.length) {
+      var last = sesHoje[sesHoje.length - 1];
+      var f2 = focoFromExercises(last.exercicios);
+      if (f2) return { foco: f2, fonte: (last.rotina || "Treino") + " (hoje)" };
+    }
+    return { foco: null, fonte: "" };
+  }
+  function effectiveFocoManha(iso) {
+    iso = isValidIso(iso) ? iso : today();
+    var m = (A.S.dias[iso] && A.S.dias[iso].manha) || null;
+    var det = detectFocoManha(iso);
+    if (m && m.focoAuto === false) {
+      return { foco: m.foco || null, auto: false, fonte: "" };
+    }
+    return { foco: det.foco, auto: true, fonte: det.fonte };
+  }
+  function manhaAutoResumo(iso) {
+    iso = isValidIso(iso) ? iso : today();
+    var m = A.S.dias[iso] && A.S.dias[iso].manha;
+    if (!m) return "";
+    var out = [];
+    if (m.caminhada && m.caminhada.min > 0) out.push("Caminhada " + m.caminhada.min + " min");
+    var mobN = 0;
+    if (m.mobilidade && m.mobilidade.feitos) {
+      MANHA_MOB_IDS.forEach(function (id) { if (m.mobilidade.feitos[id]) mobN++; });
+    }
+    if (mobN > 0 || (m.mobilidade && m.mobilidade.timerOk)) out.push("Mobilidade " + mobN + "/5");
+    var inclOk = m.inclinacao && ((Array.isArray(m.inclinacao.cadeira) && m.inclinacao.cadeira.some(Boolean)) || m.inclinacao.chao > 0);
+    if (inclOk) out.push("Inclinação ✓");
+    var sumArr = function (a) { return (a || []).reduce(function (s, v) { return s + (+v || 0); }, 0); };
+    if (m.calistenia) {
+      var b = sumArr(m.calistenia.barra_fixa);
+      var pa = sumArr(m.calistenia.paralelas);
+      var jo = sumArr(m.calistenia.elevacao_joelhos_barra);
+      if (b > 0) out.push("Barra " + b);
+      if (pa > 0) out.push("Paralelas " + pa);
+      if (jo > 0) out.push("Joelhos " + jo);
+    }
+    return out.join(" · ");
+  }
+  function musculacaoAutoResumo(iso) {
+    iso = isValidIso(iso) ? iso : today();
+    var out = [];
+    (A.S.sessoes || []).forEach(function (s) {
+      if (s.data !== iso) return;
+      var dur = Math.max(1, Math.round((s.fim - s.inicio) / 60000));
+      out.push((s.rotina || "Treino") + " · " + dur + " min");
+    });
+    if (A.S.ativo && A.S.ativo.data === iso) {
+      out.push((A.S.ativo.rotina || "Treino") + " · em andamento");
+    }
+    return out.join(" + ");
+  }
+  function markHabitFromManha(habId, iso) {
+    iso = isValidIso(iso) ? iso : today();
+    var baseList = D().habitos || [];
+    var hit = null;
+    for (var i = 0; i < baseList.length; i++) {
+      if (baseList[i].id === habId) { hit = baseList[i]; break; }
+    }
+    if (!hit) return false;
+    var d = dia(iso);
+    if (d.habitos[habId]) return false;
+    d.habitos[habId] = true;
+    toast("Hábito '" + hit.nome + "' marcado");
+    return true;
+  }
+  A.detectFocoManha = detectFocoManha;
+  A.effectiveFocoManha = effectiveFocoManha;
+  A.manhaAutoResumo = manhaAutoResumo;
+  A.musculacaoAutoResumo = musculacaoAutoResumo;
+  A.markHabitFromManha = markHabitFromManha;
+
   // ---------- dieta ----------
-  function allFoods() {
+  function rowKcal(r) {
+    if (!r) return 0;
+    return r.kcal != null ? r.kcal : (4 * (+r.p || 0) + 4 * (+r.c || 0) + 9 * (+r.g_ || 0));
+  }
+  function allFoods(includeLegado) {
+    var w = dayWhey(today());
     var base = (A.DIET_DATA().alimentos || []).filter(function (f) {
-      return !f.whey || A.S.config.dieta.whey;
+      if (!includeLegado && f.legado) return false;
+      if (f.whey && !w) return false;
+      return true;
     });
     return base.concat(A.S.alimentos || []);
   }
@@ -921,23 +1287,24 @@
     if (unitMode === "un" && food.unidade) {
       var u = food.unidade;
       return {
-        kcal: u.kcal * qty,
-        p: u.p * qty,
-        c: u.c * qty,
-        g: (u.g_ != null ? u.g_ : u.g) * qty,
+        kcal: rowKcal(u) * qty,
+        p: (+u.p || 0) * qty,
+        c: (+u.c || 0) * qty,
+        g: (u.g_ != null ? +u.g_ : (+u.g || 0)) * qty,
         est: food.est !== false,
         gramas: (u.g || 0) * qty
       };
     }
     var p100 = food.per100 || {};
-    var row = (estado && p100[estado]) || p100.cozido || p100.cru || null;
+    var keys = Object.keys(p100);
+    var row = (estado && p100[estado]) || (keys.length ? p100[keys[0]] : null);
     if (row) {
       var factor = qty / 100;
       return {
-        kcal: row.kcal * factor,
-        p: row.p * factor,
-        c: row.c * factor,
-        g: (row.g_ != null ? row.g_ : 0) * factor,
+        kcal: rowKcal(row) * factor,
+        p: (+row.p || 0) * factor,
+        c: (+row.c || 0) * factor,
+        g: (row.g_ != null ? +row.g_ : 0) * factor,
         est: food.est !== false,
         gramas: qty
       };
@@ -947,32 +1314,76 @@
     }
     return { kcal: 0, p: 0, c: 0, g: 0, est: true, gramas: qty };
   }
-  function mealOptions(mealId) {
-    var list = (A.DIET_DATA().opcoes && A.DIET_DATA().opcoes[mealId]) || [];
-    return list.filter(function (o) { return !o.whey || A.S.config.dieta.whey; });
+  function findOptionById(opId) {
+    if (!opId) return null;
+    var dd = A.DIET_DATA();
+    var sources = [dd.opcoes || {}, dd.opcoesLegado || {}];
+    for (var s = 0; s < sources.length; s++) {
+      var grp = sources[s];
+      var mIds = Object.keys(grp);
+      for (var i = 0; i < mIds.length; i++) {
+        var list = grp[mIds[i]] || [];
+        for (var j = 0; j < list.length; j++) {
+          if (list[j] && list[j].id === opId) return list[j];
+        }
+      }
+    }
+    return null;
+  }
+  function isOfficialOption(opId) {
+    if (!opId) return false;
+    var grp = A.DIET_DATA().opcoes || {};
+    var mIds = Object.keys(grp);
+    for (var i = 0; i < mIds.length; i++) {
+      var list = grp[mIds[i]] || [];
+      for (var j = 0; j < list.length; j++) {
+        if (list[j] && list[j].id === opId) return true;
+      }
+    }
+    return false;
+  }
+  function mealOptions(mealId, modoOpt, wheyOpt) {
+    var t = today();
+    var dToday = A.S.dias[t] && A.S.dias[t].dieta;
+    var modo = modoOpt != null ? String(modoOpt) : (dToday ? dToday.modo : A.S.config.dieta.modoPadrao);
+    var whey = wheyOpt != null ? !!wheyOpt : dayWhey(t);
+    return ((A.DIET_DATA().opcoes && A.DIET_DATA().opcoes[mealId]) || []).filter(function (o) {
+      if (o.modos && o.modos.indexOf(modo) < 0) return false;
+      if (o.whey && !whey) return false;
+      if (o.semWhey && whey) return false;
+      return true;
+    });
+  }
+  function defaultOptionFor(mealId, modoOpt, wheyOpt) {
+    var ops = mealOptions(mealId, modoOpt, wheyOpt);
+    for (var i = 0; i < ops.length; i++) {
+      if (ops[i].oficial && !ops[i].troca) return ops[i];
+    }
+    return ops[0] || null;
   }
   function optionMacros(op, mult) {
-    mult = mult || 1;
-    var tot = { kcal: 0, p: 0, c: 0, g: 0, est: true };
+    var tot = { kcal: 0, p: 0, c: 0, g: 0, est: false };
     if (!op || !Array.isArray(op.itens)) return tot;
+    var effMult = (op.oficial || op.modos) ? 1 : (mult || 1);
     op.itens.forEach(function (it) {
       var f = foodById(it[0]);
-      var m = calcFoodMacros(f, it[1] * mult, it[2], it[3]);
+      var m = calcFoodMacros(f, it[1] * effMult, it[2], it[3]);
       tot.kcal += m.kcal; tot.p += m.p; tot.c += m.c; tot.g += m.g;
       if (m.est) tot.est = true;
     });
-    return {
-      kcal: Math.round(tot.kcal),
-      p: Math.round(tot.p),
-      c: Math.round(tot.c),
-      g: Math.round(tot.g),
-      est: tot.est
-    };
+    return tot;
   }
-  function mealMultiplier(mealId, modo) {
+  function mealMultiplier(mealId, modo, op) {
+    if (op && (op.oficial || op.modos)) return 1;
+    if (mealId === "aolongo") return 1;
     if (modo !== "3") return 1;
-    var m4 = (A.DIET_DATA().modos["4"] || []).filter(function (m) { return m.id === mealId; })[0];
-    var m3 = (A.DIET_DATA().modos["3"] || []).filter(function (m) { return m.id === mealId; })[0];
+    var dd = A.DIET_DATA();
+    var lp = dd.legadoPct;
+    if (op && !op.oficial && !op.modos && lp && lp["4"] && lp["3"] && lp["4"][mealId] && lp["3"][mealId] != null) {
+      return round2(lp["3"][mealId] / lp["4"][mealId]);
+    }
+    var m4 = (dd.modos["4"] || []).filter(function (m) { return m.id === mealId; })[0];
+    var m3 = (dd.modos["3"] || []).filter(function (m) { return m.id === mealId; })[0];
     if (!m4 || !m3 || !m4.pct) return 1;
     return round2(m3.pct / m4.pct);
   }
@@ -1005,11 +1416,14 @@
   }
   function dayDietTotals(iso) {
     var d = A.S.dias[iso];
-    if (!d || !d.dieta) return { kcal: 0, p: 0, c: 0, g: 0, est: false, agua: 0, feitas: [], modo: A.S.config.dieta.modoPadrao };
+    var wFallback = dayWhey(iso);
+    if (!d || !d.dieta) return { kcal: 0, p: 0, c: 0, g: 0, est: false, agua: 0, feitas: [], modo: A.S.config.dieta.modoPadrao, whey: wFallback, missingMeals: [] };
     var dt = d.dieta;
     var modo = dt.modo === "3" ? "3" : "4";
-    var meals = A.DIET_DATA().modos[modo] || [];
-    var tot = { kcal: 0, p: 0, c: 0, g: 0, est: false, agua: (dt.agua && +dt.agua.ml) || 0, feitas: [], modo: modo };
+    var dd = A.DIET_DATA();
+    var meals = (dd.modos[modo] || []).slice();
+    if (dd.aoLongoDoDia) meals.push(dd.aoLongoDoDia);
+    var tot = { kcal: 0, p: 0, c: 0, g: 0, est: false, agua: (dt.agua && +dt.agua.ml) || 0, feitas: [], modo: modo, whey: wFallback, missingMeals: [] };
     meals.forEach(function (m) {
       var r = dt.refeicoes && dt.refeicoes[m.id];
       if (!r || !r.feita) return;
@@ -1018,12 +1432,32 @@
         if (r.kcalEst && +r.kcalEst > 0) { tot.kcal += +r.kcalEst; tot.est = true; }
         return;
       }
-      var ops = mealOptions(m.id);
-      var op = ops.filter(function (o) { return o.id === r.opcaoId; })[0] || ops[0];
-      if (!op) return;
-      var mult = mealMultiplier(m.id, modo);
+      if (r.macros && typeof r.macros === "object") {
+        tot.kcal += +r.macros.kcal || 0;
+        tot.p += +r.macros.p || 0;
+        tot.c += +r.macros.c || 0;
+        tot.g += +r.macros.g || 0;
+        if (r.macros.est) tot.est = true;
+        return;
+      }
+      var op = r.opcaoId ? findOptionById(r.opcaoId) : null;
+      if (!op) {
+        tot.missingMeals.push(m.id);
+        return;
+      }
+      var mult = mealMultiplier(m.id, modo, op);
       var mm = optionMacros(op, mult);
-      tot.kcal += mm.kcal; tot.p += mm.p; tot.c += mm.c; tot.g += mm.g;
+      if (!op.oficial && !op.modos) {
+        tot.kcal += Math.round(mm.kcal);
+        tot.p += Math.round(mm.p);
+        tot.c += Math.round(mm.c);
+        tot.g += Math.round(mm.g);
+      } else {
+        tot.kcal += mm.kcal;
+        tot.p += mm.p;
+        tot.c += mm.c;
+        tot.g += mm.g;
+      }
       if (mm.est) tot.est = true;
     });
     (dt.extras || []).forEach(function (ex) {
@@ -1039,9 +1473,19 @@
     tot.g = Math.round(tot.g);
     return tot;
   }
-  A.allFoods = allFoods; A.foodById = foodById; A.calcFoodMacros = calcFoodMacros;
+  function pantryShelfLifeDays(itemName) {
+    var s = norm(itemName);
+    if (!s) return null;
+    if (/(sobra|pote|cozid|pront|preparad|assad|grelhad|refogad)/.test(s)) return 3;
+    if (/(frango|pechuga|pollo|moida|molida)/.test(s)) return 1;
+    if (/(bife|bistec|alcatra|carne|res|file|contrafile|patinho)/.test(s)) return 3;
+    return null;
+  }
+  A.rowKcal = rowKcal; A.allFoods = allFoods; A.foodById = foodById; A.calcFoodMacros = calcFoodMacros;
+  A.findOptionById = findOptionById; A.isOfficialOption = isOfficialOption; A.defaultOptionFor = defaultOptionFor;
   A.mealOptions = mealOptions; A.optionMacros = optionMacros; A.mealMultiplier = mealMultiplier;
   A.mealTargets = mealTargets; A.freeMealUsedInWeek = freeMealUsedInWeek; A.dayDietTotals = dayDietTotals;
+  A.pantryShelfLifeDays = pantryShelfLifeDays;
 
   // ---------- hábitos ----------
   function allHabits(includeHidden) {
@@ -1098,6 +1542,8 @@
       var feitos = dd.agenda.map(function (i) { return d.agenda[i] ? d.agenda[i][2] : null; }).filter(Boolean);
       L.push("Agenda feita: " + (feitos.length ? feitos.join(", ") : "nada marcado"));
     }
+    var manhaTxt = manhaAutoResumo(t);
+    if (manhaTxt) L.push("Manhã: " + manhaTxt);
     var hab = allHabits(false).filter(function (h) { return dd.habitos[h.id]; }).map(function (h) { return h.nome; });
     L.push("Hábitos: " + (hab.length ? hab.join(", ") : "nenhum marcado"));
     var ses = A.S.sessoes.filter(function (s) { return s.data === t; });
@@ -1114,7 +1560,8 @@
     });
     if (!ses.length) L.push("Treino: não registrado hoje");
     var metas = getMetas(), dt = dayDietTotals(t), freeW = freeMealUsedInWeek(t);
-    L.push("Dieta (modo " + dt.modo + "): " + (dt.est ? "~" : "") + fmtNum(dt.kcal, 0) + "/" + fmtNum(metas.kcal, 0) + " kcal · P " + (dt.est ? "~" : "") + dt.p + "/" + metas.p + " g · C " + (dt.est ? "~" : "") + dt.c + "/" + metas.c + " g · G " + (dt.est ? "~" : "") + dt.g + "/" + metas.g + " g · água " + fmtL(dt.agua) + "/" + fmtL(metas.agua));
+    var wheyLbl = dt.whey ? "com whey" : "sem whey";
+    L.push("Dieta (modo " + dt.modo + ", " + wheyLbl + "): " + (dt.est ? "~" : "") + fmtNum(dt.kcal, 0) + "/" + fmtNum(metas.kcal, 0) + " kcal · P " + (dt.est ? "~" : "") + dt.p + "/" + metas.p + " g · C " + (dt.est ? "~" : "") + dt.c + "/" + metas.c + " g · G " + (dt.est ? "~" : "") + dt.g + "/" + metas.g + " g · água " + fmtL(dt.agua) + "/" + fmtL(metas.agua));
     L.push("Refeições feitas: " + (dt.feitas.length ? dt.feitas.join(", ") : "nenhuma") + " · Refeição livre: " + (freeW ? "usada em " + fmtShortDM(freeW.data) : "não usada nesta semana"));
     ESCALAS.forEach(function (e) { if (c[e[0]]) L.push(e[1] + ": " + c[e[0]] + "/5 (" + e[2][c[e[0]] - 1] + ")"); });
     if (c.sono) L.push("Sono: " + c.sono + " h");
@@ -1297,6 +1744,7 @@
     titleEl.textContent = opts.title || "";
     bodyEl.innerHTML = opts.html || "";
     if (closeBtn) closeBtn.innerHTML = icon("fechar", { size: 22 });
+    panel.className = "sheet-panel" + (opts.cls ? " " + opts.cls : "");
     panel.style.transform = "";
     rootEl.hidden = false;
     activeSheet = opts;
@@ -1313,7 +1761,10 @@
     var cb = activeSheet && activeSheet.onClose;
     activeSheet = null;
     rootEl.hidden = true;
-    if (panel) panel.style.transform = "";
+    if (panel) {
+      panel.style.transform = "";
+      panel.className = "sheet-panel";
+    }
     if (cb) { try { cb(); } catch (e) {} }
     if (lastFocused && typeof lastFocused.focus === "function") {
       try { lastFocused.focus(); } catch (e) {}
