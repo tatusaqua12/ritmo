@@ -3,49 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>RITMO • Rotina e treino</title>
-<meta name="description" content="Acompanhamento diário: agenda, treino, hábitos e check-in.">
+<title>RITMO • Rotina, treino e dieta</title>
+<meta name="description" content="Acompanhamento diário offline-first: agenda, treino, dieta, hábitos e check-in.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="RITMO • Rotina e treino">
-<meta property="og:description" content="Acompanhamento diário: agenda, treino, hábitos e check-in.">
+<meta property="og:title" content="RITMO • Rotina, treino e dieta">
+<meta property="og:description" content="Acompanhamento diário offline-first: agenda, treino, dieta, hábitos e check-in.">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#F2F5F9">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" id="meta-theme-color" content="#0B0D10">
+<meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RITMO">
+<script>
+(function () {
+  var t = "dark";
+  try {
+    var raw = localStorage.getItem("ritmo:v2");
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.config && s.config.tema === "light") t = "light";
+    }
+  } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
+  var m = document.getElementById("meta-theme-color");
+  if (m) m.setAttribute("content", t === "light" ? "#F3F4F7" : "#0B0D10");
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header class="top">
-  <div>
-    <h1>RITMO</h1>
-    <p class="sub" id="hdr-date">—</p>
+<body class="ctx-hoje">
+<header class="top" id="app-header">
+  <div class="top-brand">
+    <h1 class="brand-title">RITMO</h1>
   </div>
-  <div class="clock num" id="hdr-clock">--:--</div>
+  <div class="top-meta">
+    <span class="hdr-date" id="hdr-date">—</span>
+    <span class="hdr-dot" aria-hidden="true">·</span>
+    <span class="hdr-clock num" id="hdr-clock">--:--</span>
+    <button type="button" class="icon-btn" id="btn-theme" data-shell="theme" aria-label="Mudar para tema claro"></button>
+  </div>
 </header>
 
-<main id="view" class="view" aria-live="polite"></main>
-
-<div id="rest" class="rest" hidden>
-  <button type="button" data-act="rest-minus" aria-label="Menos 15 segundos">-15s</button>
-  <div class="rest-mid"><small>Descanso</small><strong id="rest-time" class="num">1:30</strong></div>
-  <button type="button" data-act="rest-plus" aria-label="Mais 15 segundos">+15s</button>
-  <button type="button" data-act="rest-skip" class="ghost">Pular</button>
-</div>
-
-<nav class="tabs" aria-label="Abas">
-  <button type="button" data-tab="hoje" class="on"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></svg></span><span>Hoje</span></button>
-  <button type="button" data-tab="treino"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11M2 12h1.5M20.5 12H22"/></svg></span><span>Treino</span></button>
-  <button type="button" data-tab="habitos"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.7-5"/></svg></span><span>Hábitos</span></button>
-  <button type="button" data-tab="checkin"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.56Z"/></svg></span><span>Check-in</span></button>
+<nav class="tabs" id="app-tabs" aria-label="Navegação principal">
+  <button type="button" data-tab="hoje" class="tab-btn ctx-hoje" aria-current="page">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <span class="ico" data-tab-ico="hoje"></span>
+    <span class="tab-lbl">Hoje</span>
+  </button>
+  <button type="button" data-tab="treino" class="tab-btn ctx-treino">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <span class="ico" data-tab-ico="treino"><span class="tab-live-dot" id="tab-treino-dot" hidden></span></span>
+    <span class="tab-lbl">Treino</span>
+  </button>
+  <button type="button" data-tab="dieta" class="tab-btn ctx-dieta">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <span class="ico" data-tab-ico="dieta"></span>
+    <span class="tab-lbl">Dieta</span>
+  </button>
+  <button type="button" data-tab="habitos" class="tab-btn ctx-habitos">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <span class="ico" data-tab-ico="habitos"></span>
+    <span class="tab-lbl">Hábitos</span>
+  </button>
+  <button type="button" data-tab="checkin" class="tab-btn ctx-checkin">
+    <span class="tab-pill" aria-hidden="true"></span>
+    <span class="ico" data-tab-ico="checkin"></span>
+    <span class="tab-lbl">Check-in</span>
+  </button>
 </nav>
 
-<div id="toast" class="toast" hidden></div>
+<main id="view" class="view" tabindex="-1"></main>
+
+<div class="float-dock" id="float-dock">
+  <div id="float-workout" class="float-workout" hidden role="region" aria-label="Treino ativo"></div>
+  <div id="rest-bar" class="rest-bar" hidden role="region" aria-label="Timer de descanso">
+    <button type="button" class="rest-time-btn" data-shell="rest-expand" aria-label="Expandir timer de descanso">
+      <span id="rest-ring"></span>
+      <span class="rest-time num" id="rest-time">1:30</span>
+    </button>
+    <div class="rest-actions">
+      <button type="button" class="btn sm" data-shell="rest-minus" aria-label="Menos 15 segundos">-15</button>
+      <button type="button" class="btn sm" data-shell="rest-plus" aria-label="Mais 15 segundos">+15</button>
+      <button type="button" class="btn sm ghost" data-shell="rest-skip">Pular</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-root" class="sheet-root" hidden>
+  <div class="sheet-backdrop" data-shell="sheet-close"></div>
+  <div class="sheet-panel" id="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+    <div class="sheet-handle-wrap" id="sheet-handle" aria-hidden="true"><span class="sheet-handle"></span></div>
+    <div class="sheet-head">
+      <h2 id="sheet-title" class="sheet-title"></h2>
+      <button type="button" class="icon-btn" data-shell="sheet-close" aria-label="Fechar" id="sheet-close-btn"></button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </div>
+</div>
+
+<div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<div id="toast" class="toast" hidden role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button type="button" id="toast-act" class="toast-act" hidden></button>
+</div>
+
 <script src="data.js"></script>
+<script src="svg-kit.js"></script>
+<script src="exercises.js"></script>
+<script src="diet.js"></script>
+<script src="app-core.js"></script>
+<script src="tab-hoje.js"></script>
+<script src="tab-treino.js"></script>
+<script src="tab-dieta.js"></script>
+<script src="tab-habitos.js"></script>
+<script src="tab-checkin.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

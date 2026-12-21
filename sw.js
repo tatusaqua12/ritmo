@@ -1,16 +1,42 @@
-// Cache offline do RITMO. Aumente a versão quando mudar arquivos estáticos.
-var CACHE = "ritmo-cache-v5";
+// Cache offline do RITMO 2.0. Aumente a versão quando mudar arquivos estáticos.
+var CACHE = "ritmo-cache-v6";
 var ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./data.js",
+  "./svg-kit.js",
+  "./exercises.js",
+  "./diet.js",
+  "./app-core.js",
+  "./tab-hoje.js",
+  "./tab-treino.js",
+  "./tab-dieta.js",
+  "./tab-habitos.js",
+  "./tab-checkin.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-180.png",
   "./icon-192.png",
   "./icon-512.png"
+];
+
+var NETWORK_FIRST = [
+  "/index.html",
+  "/style.css",
+  "/data.js",
+  "/svg-kit.js",
+  "/exercises.js",
+  "/diet.js",
+  "/app-core.js",
+  "/tab-hoje.js",
+  "/tab-treino.js",
+  "/tab-dieta.js",
+  "/tab-habitos.js",
+  "/tab-checkin.js",
+  "/app.js",
+  "/manifest.webmanifest"
 ];
 
 self.addEventListener("install", function (e) {
@@ -52,13 +78,11 @@ self.addEventListener("fetch", function (e) {
     return;
   }
 
-  if (
-    url.pathname.endsWith("/data.js") ||
-    url.pathname.endsWith("/app.js") ||
-    url.pathname.endsWith("/style.css") ||
-    url.pathname.endsWith("/index.html") ||
-    url.pathname.endsWith("/")
-  ) {
+  var isNetFirst = url.pathname.endsWith("/") || NETWORK_FIRST.some(function (suffix) {
+    return url.pathname.endsWith(suffix);
+  });
+
+  if (isNetFirst) {
     var cacheKey = url.pathname.endsWith("/") ? "./index.html" : "." + url.pathname.slice(url.pathname.lastIndexOf("/"));
     e.respondWith(
       fetch(req, { cache: "no-cache" }).then(function (res) {
