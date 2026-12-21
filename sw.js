@@ -1,8 +1,9 @@
 // Cache offline do RITMO 2.0. Aumente a versão quando mudar arquivos estáticos.
-var CACHE = "ritmo-cache-v6";
+var CACHE = "ritmo-cache-v7";
 var ASSETS = [
   "./",
   "./index.html",
+  "./style-v2.css",
   "./style.css",
   "./data.js",
   "./svg-kit.js",
@@ -14,6 +15,7 @@ var ASSETS = [
   "./tab-dieta.js",
   "./tab-habitos.js",
   "./tab-checkin.js",
+  "./app-v2.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
@@ -24,6 +26,7 @@ var ASSETS = [
 
 var NETWORK_FIRST = [
   "/index.html",
+  "/style-v2.css",
   "/style.css",
   "/data.js",
   "/svg-kit.js",
@@ -35,6 +38,7 @@ var NETWORK_FIRST = [
   "/tab-dieta.js",
   "/tab-habitos.js",
   "/tab-checkin.js",
+  "/app-v2.js",
   "/app.js",
   "/manifest.webmanifest"
 ];
@@ -65,7 +69,7 @@ self.addEventListener("fetch", function (e) {
 
   if (req.mode === "navigate") {
     e.respondWith(
-      fetch(req).then(function (res) {
+      fetch(req, { cache: "no-cache" }).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });

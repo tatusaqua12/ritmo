@@ -626,13 +626,17 @@
 
   function load() {
     var v2 = readJSON(KEY_V2);
-    if (v2 && v2.meta && v2.meta.schema === 2) return normalizeV2(v2);
+    if (v2 && v2.meta && v2.meta.schema === 2) {
+      try { return normalizeV2(v2); } catch (e) {}
+    }
     var v1 = readJSON(KEY_V1);
     if (v1 && v1.dias && typeof v1.dias === "object") {
-      A.justMigrated = true;
-      var migrated = migrateV1(v1);
-      saveRaw(migrated);
-      return migrated;
+      try {
+        A.justMigrated = true;
+        var migrated = migrateV1(v1);
+        saveRaw(migrated);
+        return migrated;
+      } catch (e) {}
     }
     var fresh = emptyV2();
     saveRaw(fresh);
@@ -1550,10 +1554,14 @@
     var clean = hash.charAt(0) === "#" ? hash : "#" + hash;
     var segs = clean.slice(1).split("/").filter(Boolean);
     var isChild = segs.length > 1;
-    if (push || isChild) {
-      if (location.hash !== clean) history.pushState(null, "", clean);
-    } else {
-      history.replaceState(null, "", clean);
+    try {
+      if (push || isChild) {
+        if (location.hash !== clean) history.pushState(null, "", clean);
+      } else {
+        history.replaceState(null, "", clean);
+      }
+    } catch (e) {
+      location.hash = clean;
     }
     if (TABS.indexOf(segs[0]) > -1 && !isChild) {
       A.S.config.ultimaAba = segs[0];

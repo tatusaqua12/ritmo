@@ -1,114 +1,77 @@
-/*! RITMO 2.0 · app.js (bootstrapper, eventos globais, timers e Service Worker) */
+/*! RITMO 2.0 · app.js (ponte de autoatualização para aparelhos com index.html antigo em cache) */
 (function (root) {
   "use strict";
-  var A = root.RITMO_APP;
 
-  function boot() {
-    A.initTabIcons();
-    A.setTheme(A.S.config.tema);
-    A.initSheetControls();
+  // Se o novo index.html já carregou os módulos v2, não faz nada duplicado
+  if (root.RITMO_APP && root.RITMO_BOOT_V2) return;
 
-    // Eventos globais do shell
-    var header = document.getElementById("app-header");
-    if (header) {
-      header.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-shell='theme']");
-        if (b) A.setTheme(A.S.config.tema === "dark" ? "light" : "dark");
-      });
-    }
+  // Caso clássico de atualização PWA no iOS: index.html v1 em cache carregou o novo app.js.
+  // Em vez de travar em tela branca, limpa o cache antigo, atualiza o SW e recarrega a casca nova.
+  function paintUpdating(showBtn) {
+    try {
+      document.documentElement.setAttribute("data-theme", "dark");
+      document.documentElement.style.backgroundColor = "#0B0D10";
+      document.body.style.margin = "0";
+      document.body.style.backgroundColor = "#0B0D10";
+      document.body.style.color = "#F3F5F8";
+      document.body.style.fontFamily = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif";
+      document.body.innerHTML =
+        '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">' +
+          '<div style="max-width:360px;width:100%;padding:24px;border-radius:18px;background:#181C22;border:1px solid #2A3039;text-align:center">' +
+            '<div style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px">RITMO 2.0</div>' +
+            '<p style="margin:0 0 18px;font-size:14px;color:#B6BFCB;line-height:1.45">Atualizando o app no aparelho… seus dados salvos continuam intactos.</p>' +
+            (showBtn
+              ? '<button type="button" id="ritmo-up-btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#3DDC84;color:#0B0D10;font-weight:700;font-size:15px;cursor:pointer">Abrir RITMO 2.0</button>'
+              : '') +
+          '</div>' +
+        '</div>';
+      var b = document.getElementById("ritmo-up-btn");
+      if (b) b.addEventListener("click", forceReload);
+    } catch (e) {}
+  }
 
-    var tabs = document.getElementById("app-tabs");
-    if (tabs) {
-      tabs.addEventListener("click", function (e) {
-        var b = e.target.closest("button[data-tab]");
-        if (b) A.goTab(b.dataset.tab);
-      });
-    }
+  function forceReload() {
+    var base = location.pathname.replace(/\/index\.html$/, "/");
+    var hash = location.hash || "#hoje";
+    location.replace(base + "?v=7" + hash);
+  }
 
-    var dock = document.getElementById("float-dock");
-    if (dock) {
-      dock.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-shell]");
-        if (!b) return;
-        var act = b.dataset.shell;
-        if (act === "open-active") A.navigate("#treino/ativo", true);
-        if (act === "rest-minus") A.restAdjust(-15);
-        if (act === "rest-plus") A.restAdjust(15);
-        if (act === "rest-skip") A.restStop();
-        if (act === "rest-expand") A.openRestSheet();
-      });
-    }
+  function healUpgrade() {
+    var tries = 0;
+    try { tries = parseInt(sessionStorage.getItem("ritmo:upgrade-v7") || "0", 10) || 0; } catch (e) {}
+    paintUpdating(tries >= 2);
 
-    var sheetRoot = document.getElementById("sheet-root");
-    if (sheetRoot) {
-      sheetRoot.addEventListener("click", function (e) {
-        if (e.target.closest("[data-shell='sheet-close']")) A.closeSheet();
-      });
-    }
-
-    var toastActBtn = document.getElementById("toast-act");
-    if (toastActBtn) {
-      toastActBtn.addEventListener("click", function () {
-        if (A.triggerToastAction) A.triggerToastAction();
-      });
-    }
-
-    window.addEventListener("popstate", function () { A.render(true); });
-    window.addEventListener("hashchange", function () { A.render(true); });
-
-    // Se havia hash vazio, vai para ultimaAba
-    if (!location.hash) {
-      var target = A.S.config.ultimaAba || "hoje";
-      history.replaceState(null, "", "#" + target);
-    }
-
-    // Retoma timer de descanso se ainda não venceu após reload
-    if (A.resumeRestIfRunning) A.resumeRestIfRunning();
-
-    A.render(true);
-
-    if (A.justMigrated) {
-      A.justMigrated = false;
-      setTimeout(function () { A.toast("Seus dados foram atualizados para o RITMO 2.0"); }, 400);
-    }
-
-    // Ticker leve de 1 s (atualiza só nós numéricos sem perder foco)
-    var lastHm = A.parts().hm;
-    setInterval(function () {
-      var curHm = A.parts().hm;
-      if (curHm !== lastHm) {
-        lastHm = curHm;
-        A.header();
-      }
-      if (A.S.ativo) {
-        var route = A.parseRoute();
-        if (route.full === "treino/ativo" && A.updateActiveMetricsDOM) {
-          A.updateActiveMetricsDOM();
-        } else {
-          A.updateFloatBar();
-        }
-      }
-    }, 1000);
-
-    // Service Worker offline-first
+    var tasks = [];
     if ("serviceWorker" in navigator) {
-      var swReloading = false;
-      navigator.serviceWorker.addEventListener("controllerchange", function () {
-        if (swReloading) return;
-        swReloading = true;
-        location.reload();
-      });
-      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
-        document.addEventListener("visibilitychange", function () {
-          if (document.visibilityState === "visible") reg.update().catch(function () {});
-        });
-      }).catch(function () {});
+      tasks.push(
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+          return reg.update().catch(function () {});
+        }).catch(function () {})
+      );
     }
+    if (root.caches && caches.keys) {
+      tasks.push(
+        caches.keys().then(function (keys) {
+          return Promise.all(keys.filter(function (k) {
+            return k.indexOf("ritmo-cache-") === 0 && k !== "ritmo-cache-v7";
+          }).map(function (k) { return caches.delete(k); }));
+        }).catch(function () {})
+      );
+    }
+
+    if (tries >= 2) return;
+    try { sessionStorage.setItem("ritmo:upgrade-v7", String(tries + 1)); } catch (e) {}
+
+    Promise.all(tasks).then(function () {
+      setTimeout(forceReload, 250);
+    }, function () {
+      setTimeout(forceReload, 250);
+    });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
+    document.addEventListener("DOMContentLoaded", healUpgrade);
   } else {
-    boot();
+    healUpgrade();
   }
 })(window);

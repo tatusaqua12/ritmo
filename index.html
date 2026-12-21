@@ -25,6 +25,7 @@
     }
   } catch (e) {}
   document.documentElement.setAttribute("data-theme", t);
+  document.documentElement.style.backgroundColor = t === "light" ? "#F3F4F7" : "#0B0D10";
   var m = document.getElementById("meta-theme-color");
   if (m) m.setAttribute("content", t === "light" ? "#F3F4F7" : "#0B0D10");
 })();
@@ -32,7 +33,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-v2.css">
 </head>
 <body class="ctx-hoje">
 <header class="top" id="app-header">
@@ -120,6 +121,6 @@
 <script src="tab-dieta.js"></script>
 <script src="tab-habitos.js"></script>
 <script src="tab-checkin.js"></script>
-<script src="app.js"></script>
+<script src="app-v2.js"></script>
 </body>
 </html>
