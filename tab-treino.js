@@ -12,6 +12,11 @@
 
   function renderTreino(view, route) {
     bindEvents(view);
+    if (route.sub !== "biblioteca" && libState.pickMode) {
+      libState.pickMode = false;
+      libState.picked = {};
+      libState.onPick = null;
+    }
     if (route.sub === "ativo") return renderAtivo(view);
     if (route.sub === "biblioteca") return renderBiblioteca(view);
     if (route.sub === "exercicio" && route.param) return renderExercicio(view, route.param);
@@ -34,11 +39,16 @@
   function groupLabel(g) { return g && A.SVG().GROUPS[g] ? A.SVG().GROUPS[g] : "Sem grupo"; }
   function eqLabel(eq) { return eq && A.SVG().EQUIP[eq] ? A.SVG().EQUIP[eq] : "Outro"; }
 
-  function thumbForEx(ex, size) {
-    if (!ex || !ex.grupo) {
+  function thumbForEx(ex, size, o) {
+    o = o || {};
+    var M = root.RITMO_MOTION;
+    var meta = ex && !ex.id && ex.exId ? (A.exById(ex.exId) || { id: ex.exId, nome: ex.nome, grupo: ex.grupo, sec: ex.sec || [] }) : ex;
+    if (!meta || (!meta.grupo && !(M && meta.id && Object.prototype.hasOwnProperty.call(M.MAP, meta.id)))) {
       return '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:' + Math.round(size * 0.24) + 'px;background:var(--rs-tile);display:inline-flex;align-items:center;justify-content:center;color:var(--c-warn);flex:none" aria-label="Definir músculo">' + A.icon("alerta", { size: Math.round(size * 0.5) }) + '</div>';
     }
-    return A.SVG().muscleThumb(ex.grupo, { size: size, secondary: ex.sec || [] });
+    if (M && o.button) return M.thumbButton(meta, { size: size, animate: !!o.animate });
+    if (M) return M.thumb(meta, { size: size });
+    return A.SVG().muscleThumb(meta.grupo, { size: size, secondary: meta.sec || [] });
   }
 
   // ---------- #treino (início) ----------
@@ -289,14 +299,33 @@
       var right = libState.pickMode
         ? '<span class="tick-wrap"><span class="tick-box" style="' + (picked ? "background:var(--accent);border-color:var(--accent);color:var(--on-accent)" : "") + '">' + (picked ? A.icon("check", { size: 16, strokeWidth: 2.5 }) : '') + '</span></span>'
         : A.icon("chevron_dir", { size: 18 });
-      return '<button type="button" class="list-row-tap" data-tact="' + (libState.pickMode ? "lib-pick-toggle" : "open-ex") + '" data-id="' + esc(ex.id) + '">' +
-        thumbForEx(ex, 44) +
-        '<div class="stack-sm grow" style="min-width:0">' +
-          '<span class="tap-title truncate">' + esc(ex.nome) + '</span>' +
-          '<span class="row-wrap" style="gap:4px"><span class="fs-xs txt-dim">' + esc(groupLabel(ex.grupo)) + ' · ' + esc(eqLabel(ex.eq)) + '</span>' + badges + '</span>' +
-        '</div>' + right +
-      '</button>';
+      return '<div class="lib-row">' +
+        thumbForEx(ex, 44, { button: true }) +
+        '<button type="button" class="lib-row-main" data-tact="' + (libState.pickMode ? "lib-pick-toggle" : "open-ex") + '" data-id="' + esc(ex.id) + '"' +
+          (libState.pickMode ? ' aria-pressed="' + (picked ? "true" : "false") + '"' : '') + '>' +
+          '<div class="stack-sm grow" style="min-width:0">' +
+            '<span class="tap-title truncate">' + esc(ex.nome) + '</span>' +
+            '<span class="row-wrap" style="gap:4px"><span class="fs-xs txt-dim">' + esc(groupLabel(ex.grupo)) + ' · ' + esc(eqLabel(ex.eq)) + '</span>' + badges + '</span>' +
+          '</div>' + right +
+        '</button></div>';
     }).join("");
+  }
+
+  function openMotionSheet(exId) {
+    var ex = A.exById(exId), M = root.RITMO_MOTION;
+    if (!ex) return;
+    if (!M) { A.navigate("#treino/exercicio/" + encodeURIComponent(ex.id), true); return; }
+    var hideDetail = libState.pickMode && A.parseRoute().sub === "biblioteca";
+    A.openSheet({
+      title: ex.nome, cls: "sheet-motion",
+      html: M.stageHtml(ex, { kneeText: A.D().avisoJoelho }) +
+        (hideDetail ? "" : '<button type="button" class="btn secondary block" id="rm-open-detail">' + A.icon("grafico", { size: 16 }) + " Histórico e recordes</button>"),
+      onMount: function (body) {
+        M.bindStage(body);
+        var b = body.querySelector("#rm-open-detail");
+        if (b) b.addEventListener("click", function () { A.closeSheet(); A.navigate("#treino/exercicio/" + encodeURIComponent(ex.id), true); });
+      }
+    });
   }
 
   function openExerciseSheet(existing, prefillName, onCreated) {
@@ -544,13 +573,15 @@
       '</div>' +
 
       '<section class="card full">' +
-        '<div class="row" style="gap:14px">' + thumbForEx(ex, 72) +
-          '<div class="stack-sm grow" style="min-width:0">' +
-            '<div class="row-wrap" style="gap:6px"><span class="tag">' + esc(groupLabel(ex.grupo)) + '</span><span class="tag">' + esc(eqLabel(ex.eq)) + '</span>' + (ex.pessoal ? '<span class="tag accent">Meu</span>' : '') + (ex.revisar && !ex.grupo ? '<span class="tag warn">Definir músculo</span>' : '') + (ex.joelho ? '<span class="tag knee">' + A.icon("joelho", { size: 12 }) + ' joelho</span>' : '') + '</div>' +
-            (ex.dica ? '<p class="fs-sm txt-muted m-0">' + esc(ex.dica) + '</p>' : '') +
-            (ex.nota && ex.nota !== ex.dica ? '<p class="fs-xs txt-dim m-0">Nota: ' + esc(ex.nota) + '</p>' : '') +
-          '</div>' +
-        '</div>' +
+        (root.RITMO_MOTION
+          ? root.RITMO_MOTION.stageHtml(ex, { kneeText: A.D().avisoJoelho }) + (ex.nota && ex.nota !== ex.dica ? '<p class="fs-xs txt-dim" style="margin:8px 0 0">Nota: ' + esc(ex.nota) + '</p>' : '')
+          : '<div class="row" style="gap:14px">' + thumbForEx(ex, 72) +
+              '<div class="stack-sm grow" style="min-width:0">' +
+                '<div class="row-wrap" style="gap:6px"><span class="tag">' + esc(groupLabel(ex.grupo)) + '</span><span class="tag">' + esc(eqLabel(ex.eq)) + '</span>' + (ex.pessoal ? '<span class="tag accent">Meu</span>' : '') + (ex.revisar && !ex.grupo ? '<span class="tag warn">Definir músculo</span>' : '') + (ex.joelho ? '<span class="tag knee">' + A.icon("joelho", { size: 12 }) + ' joelho</span>' : '') + '</div>' +
+                (ex.dica ? '<p class="fs-sm txt-muted m-0">' + esc(ex.dica) + '</p>' : '') +
+                (ex.nota && ex.nota !== ex.dica ? '<p class="fs-xs txt-dim m-0">Nota: ' + esc(ex.nota) + '</p>' : '') +
+              '</div>' +
+            '</div>') +
       '</section>' +
 
       '<section class="card full">' +
@@ -561,6 +592,8 @@
 
       '<section class="card full"><div class="card-head"><h2>Recordes</h2></div><div class="' + (isBW ? "grid-2" : "grid-4") + '">' + recHtml + '</div></section>' +
       '<section class="card full"><div class="card-head"><h2>Histórico</h2></div><div class="list-clean">' + histHtml + '</div></section>';
+
+    if (root.RITMO_MOTION) root.RITMO_MOTION.bindStage(view);
   }
 
   function buildDetailChart(pts, metric) {
@@ -623,7 +656,7 @@
           '<div class="row grow" style="min-width:0;gap:8px">' +
             '<span class="rb-drag" aria-hidden="true">' + A.icon("arrastar", { size: 18 }) + '</span>' +
             '<span class="fs-xs txt-dim num fw-bold">' + (idx + 1) + '</span>' +
-            thumbForEx(meta, 40) +
+            thumbForEx(meta, 44, { button: true, animate: true }) +
             '<div class="stack-sm grow" style="min-width:0"><strong class="fs-sm truncate">' + esc(meta.nome) + '</strong>' + (rx.nota ? '<span class="fs-xs txt-dim truncate">' + esc(rx.nota) + '</span>' : '') + '</div>' +
           '</div>' +
           '<div class="row" style="gap:2px">' +
@@ -675,6 +708,8 @@
         '<div class="card-head"><h2>Mapa da rotina</h2><span class="fs-xs txt-dim">séries-alvo</span></div>' +
         K.bodyMap(K.heatFromExercises(heatList), { mode: "session" }) +
       '</section>';
+
+    if (root.RITMO_MOTION) root.RITMO_MOTION.observe(view);
 
     var nomeInp = view.querySelector("#rb-nome");
     if (nomeInp) nomeInp.addEventListener("input", function () { d.nome = nomeInp.value; d.dirty = true; });
@@ -826,7 +861,7 @@
       return '<section class="card full">' +
         '<div class="row-between mb-2">' +
           '<div class="row grow" style="min-width:0;gap:10px">' +
-            thumbForEx(ex, 44) +
+            thumbForEx(ex, 44, { button: true, animate: true }) +
             '<div class="stack-sm grow" style="min-width:0">' +
               '<div class="row-wrap" style="gap:6px"><strong class="fs-lg truncate">' + esc(ex.nome) + '</strong>' + (ex.joelho ? '<span class="tag knee">' + A.icon("joelho", { size: 12 }) + '</span>' : '') + '</div>' +
               '<button type="button" class="inline-link" style="text-align:left;text-decoration:none;color:var(--dim);font-size:12px" data-tact="act-rest-edit" data-e="' + ei + '">⏱ Descanso ' + A.mmss(ex.descanso) + (ex.nota ? ' · ' + esc(ex.nota) : '') + '</button>' +
@@ -867,6 +902,8 @@
         '</div>' +
         '<button type="button" class="btn danger block" data-tact="act-discard">Descartar treino</button>' +
       '</div>';
+
+    if (root.RITMO_MOTION) root.RITMO_MOTION.observe(view);
   }
 
   function finishWorkout() {
@@ -1030,6 +1067,7 @@
           A.save(); A.render(false); return;
 
         // Biblioteca
+        case "ex-demo": openMotionSheet(btn.dataset.id); return;
         case "lib-scope": libState.scope = btn.dataset.v; A.render(false); return;
         case "lib-grupo": libState.grupo = libState.grupo === btn.dataset.v ? "" : btn.dataset.v; A.render(false); return;
         case "lib-eq": libState.eq = libState.eq === btn.dataset.v ? "" : btn.dataset.v; A.render(false); return;

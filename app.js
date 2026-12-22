@@ -18,10 +18,10 @@
       document.body.innerHTML =
         '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">' +
           '<div style="max-width:360px;width:100%;padding:24px;border-radius:18px;background:#181C22;border:1px solid #2A3039;text-align:center">' +
-            '<div style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px">RITMO 2.1</div>' +
+            '<div style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px">RITMO 2.2</div>' +
             '<p style="margin:0 0 18px;font-size:14px;color:#B6BFCB;line-height:1.45">Atualizando o app no aparelho… seus dados salvos continuam intactos.</p>' +
             (showBtn
-              ? '<button type="button" id="ritmo-up-btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#3DDC84;color:#0B0D10;font-weight:700;font-size:15px;cursor:pointer">Abrir RITMO 2.1</button>'
+              ? '<button type="button" id="ritmo-up-btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#3DDC84;color:#0B0D10;font-weight:700;font-size:15px;cursor:pointer">Abrir RITMO 2.2</button>'
               : '') +
           '</div>' +
         '</div>';
@@ -33,12 +33,12 @@
   function forceReload() {
     var base = location.pathname.replace(/\/index\.html$/, "/");
     var hash = location.hash || "#hoje";
-    location.replace(base + "?v=8" + hash);
+    location.replace(base + "?v=9" + hash);
   }
 
   function healUpgrade() {
     var tries = 0;
-    try { tries = parseInt(sessionStorage.getItem("ritmo:upgrade-v8") || "0", 10) || 0; } catch (e) {}
+    try { tries = parseInt(sessionStorage.getItem("ritmo:upgrade-v9") || "0", 10) || 0; } catch (e) {}
     paintUpdating(tries >= 2);
 
     var tasks = [];
@@ -53,14 +53,14 @@
       tasks.push(
         caches.keys().then(function (keys) {
           return Promise.all(keys.filter(function (k) {
-            return k.indexOf("ritmo-cache-") === 0 && k !== "ritmo-cache-v8";
+            return k.indexOf("ritmo-cache-") === 0 && k !== "ritmo-cache-v9";
           }).map(function (k) { return caches.delete(k); }));
         }).catch(function () {})
       );
     }
 
     if (tries >= 2) return;
-    try { sessionStorage.setItem("ritmo:upgrade-v8", String(tries + 1)); } catch (e) {}
+    try { sessionStorage.setItem("ritmo:upgrade-v9", String(tries + 1)); } catch (e) {}
 
     Promise.all(tasks).then(function () {
       setTimeout(forceReload, 250);

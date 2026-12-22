@@ -25,14 +25,14 @@
       document.documentElement.style.backgroundColor = "#0B0D10";
       document.body.style.backgroundColor = "#0B0D10";
       document.body.style.color = "#F3F5F8";
-      var msg = err && err.message ? String(err.message) : "Erro ao abrir o RITMO 2.1";
+      var msg = err && err.message ? String(err.message) : "Erro ao abrir o RITMO 2.2";
       var view = document.getElementById("view") || document.body;
       view.innerHTML =
         '<div style="max-width:420px;margin:64px auto;padding:20px;border-radius:16px;background:#181C22;border:1px solid #2A3039;font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#F3F5F8">' +
-          '<h2 style="margin:0 0 8px;font-size:18px">Atualizando o RITMO 2.1</h2>' +
+          '<h2 style="margin:0 0 8px;font-size:18px">Atualizando o RITMO 2.2</h2>' +
           '<p style="margin:0 0 14px;font-size:14px;color:#B6BFCB;line-height:1.45">Toque abaixo para recarregar os arquivos novos (seus dados salvos continuam intactos).</p>' +
           '<p style="margin:0 0 16px;font-size:12px;color:#939DAC;word-break:break-word"></p>' +
-          '<button type="button" id="ritmo-recover-btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#6EA8FE;color:#0B0D10;font-weight:700;font-size:15px;cursor:pointer">Recarregar RITMO 2.1</button>' +
+          '<button type="button" id="ritmo-recover-btn" style="width:100%;min-height:46px;border:0;border-radius:12px;background:#6EA8FE;color:#0B0D10;font-weight:700;font-size:15px;cursor:pointer">Recarregar RITMO 2.2</button>' +
         '</div>';
       var p = view.querySelectorAll("p")[1];
       if (p) p.textContent = msg;
@@ -58,7 +58,7 @@
       return;
     }
     try {
-      try { sessionStorage.removeItem("ritmo:upgrade-v8"); } catch (e) {}
+      try { sessionStorage.removeItem("ritmo:upgrade-v9"); } catch (e) {}
 
       // Limpa query ?v=... usada na atualização forçada do cache antigo
       if (location.search && /^\?v=/.test(location.search)) {

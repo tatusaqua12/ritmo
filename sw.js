@@ -1,5 +1,5 @@
-// Cache offline do RITMO 2.1. Aumente a versão quando mudar arquivos estáticos.
-var CACHE = "ritmo-cache-v8";
+// Cache offline do RITMO 2.2. Aumente a versão quando mudar arquivos estáticos.
+var CACHE = "ritmo-cache-v9";
 var MEDIA = "ritmo-media-v1"; // Não começa com "ritmo-cache-": sobrevive às trocas de versão do app
 var ASSETS = [
   "./",
@@ -9,6 +9,7 @@ var ASSETS = [
   "./data.js",
   "./svg-kit.js",
   "./exercises.js",
+  "./exercise-motion.js",
   "./diet.js",
   "./app-core.js",
   "./tab-hoje.js",
@@ -33,6 +34,7 @@ var NETWORK_FIRST = [
   "/data.js",
   "/svg-kit.js",
   "/exercises.js",
+  "/exercise-motion.js",
   "/diet.js",
   "/app-core.js",
   "/tab-hoje.js",

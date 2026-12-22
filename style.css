@@ -1294,6 +1294,10 @@ textarea.input { min-height: 84px; resize: vertical; line-height: var(--lh); }
   flex-direction: column;
   gap: 8px;
 }
+.rb-item > .row-between { flex-wrap: wrap; }
+.rb-item > .row-between:last-child { row-gap: 8px; }
+.rb-item > .row-between:first-child > .row:first-child { flex: 1 1 200px; }
+.rb-item > .row-between:first-child > .row:last-child { margin-left: auto; }
 .rb-drag { cursor: grab; color: var(--dim); display: inline-flex; align-items: center; }
 .rb-item.dragging { opacity: .55; border-color: var(--c-treino); }
 
@@ -2238,3 +2242,150 @@ details.plan-acc > .acc-body {
 
 /* Manhã compact desktop note / seg */
 .seg-compact { max-width: none; grid-auto-columns: auto; }
+
+/* ============ RITMO 2.2 · MOTION (exercise-motion.js) ============
+   Incorporar ao FINAL do style-v2.css (depois dos tokens 2.0/2.1).
+   Só tokens do RITMO + tokens --rm-* próprios (definidos para os dois temas). */
+
+/* ---- Tokens: escuro (padrão) ---- */
+:root,
+[data-theme="dark"] {
+  --rm-stage: var(--elev);          /* fundo do palco (#20252D) */
+  --rm-fill: #3A4250;               /* corpo (lado da frente) */
+  --rm-line: #AEB8C6;               /* contorno do corpo: 7,7:1 sobre o palco */
+  --rm-fill-far: #2B313B;           /* membros do lado de trás */
+  --rm-line-far: #7F8998;           /* 4,4:1 sobre o palco */
+  --rm-hair: #AEB8C6;
+  --rm-eq: #566070;                 /* barra, halter, kettlebell */
+  --rm-eq-line: #C9D1DC;            /* 10:1 sobre o palco */
+  --rm-fr: #2A3039;                 /* bancos, máquinas, torres */
+  --rm-fr-line: #7F8998;            /* 4,4:1 */
+  --rm-pad: #333A45;
+  --rm-cable: #9AA4B2;              /* 6,1:1 */
+  --rm-floor: #6B7584;              /* 3,3:1 */
+  --rm-pulse-lo: .62;               /* vale da pulsação do músculo: 3,1:1 sobre o corpo */
+  --rm-sw: 1.15px;
+}
+[data-theme="light"] {
+  --rm-stage: var(--elev);          /* #F1F3F6 */
+  --rm-fill: #D5DBE3;
+  --rm-line: #4F5A6A;               /* 6,3:1 */
+  --rm-fill-far: #E6EAEF;
+  --rm-line-far: #6B7584;           /* 4,2:1 */
+  --rm-hair: #4F5A6A;
+  --rm-eq: #8C96A4;
+  --rm-eq-line: #3E4856;            /* 8,3:1 */
+  --rm-fr: #E1E5EB;
+  --rm-fr-line: #6B7584;            /* 4,2:1 */
+  --rm-pad: #CBD2DB;
+  --rm-cable: #5D6878;              /* 5,1:1 */
+  --rm-floor: #7A8494;              /* 3,4:1 */
+  --rm-pulse-lo: .85;               /* 3,1:1 sobre o corpo */
+  --rm-sw: 1.15px;
+}
+
+/* ---- Figura ---- */
+.rm-svg { display: block; overflow: hidden; --rm-dur: var(--rm-base, 2.8s); --rm-hot: var(--rs-accent, var(--c-treino)); stroke-linejoin: round; stroke-linecap: round; }
+.rm-svg.is-slow, .is-slow .rm-svg { --rm-dur: calc(var(--rm-base, 2.8s) * 2); }
+.rm-thumb { --rm-sw: .85px; }
+.rm-tile { fill: var(--rs-tile); }
+.rm-svg .rm-n { fill: var(--rm-fill); stroke: var(--rm-line); stroke-width: var(--rm-sw); }
+.rm-svg .rm-f { fill: var(--rm-fill-far); stroke: var(--rm-line-far); stroke-width: var(--rm-sw); }
+.rm-svg .rm-hair { fill: var(--rm-hair); }
+.rm-svg .rm-m { fill: var(--rm-hot); }
+.rm-svg .rm-q { opacity: .42; }
+.rm-svg .rm-mf { fill-opacity: .78; }
+.rm-svg .rm-eq { fill: var(--rm-eq); stroke: var(--rm-eq-line); stroke-width: var(--rm-sw); vector-effect: non-scaling-stroke; }
+.rm-svg .rm-eqs { fill: none; stroke: var(--rm-eq-line); }
+.rm-svg .rm-hub { fill: var(--rm-eq-line); }
+.rm-svg .rm-fr { fill: var(--rm-fr); stroke: var(--rm-fr-line); stroke-width: var(--rm-sw); vector-effect: non-scaling-stroke; }
+.rm-svg .rm-pad { fill: var(--rm-pad); stroke: var(--rm-fr-line); stroke-width: var(--rm-sw); vector-effect: non-scaling-stroke; }
+.rm-svg .rm-frl { stroke: var(--rm-fr-line); fill: none; }
+.rm-svg .rm-hubf { fill: var(--rm-fr-line); }
+.rm-svg .rm-cab { stroke: var(--rm-cable); stroke-width: 1.2px; vector-effect: non-scaling-stroke; stroke-linecap: butt; }
+.rm-svg .rm-lm { stroke: var(--rm-eq-line); stroke-linecap: butt; }
+.rm-svg .rm-floor { stroke: var(--rm-floor); stroke-width: 1.2px; vector-effect: non-scaling-stroke; fill: none; }
+.rm-svg .rm-tick { stroke: var(--rm-floor); stroke-width: 1.6px; vector-effect: non-scaling-stroke; fill: none; }
+.rm-svg .rm-rope { fill: none; stroke: var(--rm-eq-line); stroke-width: 1.3px; vector-effect: non-scaling-stroke; }
+.rm-svg .rm-gl, .rm-svg .rm-ga { fill: none; stroke: var(--rm-hot); stroke-width: 1.6px; vector-effect: non-scaling-stroke; }
+.rm-svg .rm-gl { stroke-dasharray: 3 4; }
+.rm-svg .rm-guide { opacity: .75; }
+
+/* ---- Animação (só transform/opacity; nomes dos @keyframes vêm inline do JS) ---- */
+.rm-anim .rm-a { animation-duration: var(--rm-dur); animation-timing-function: linear; animation-iteration-count: infinite; transform-origin: 0 0; }
+.rm-anim .rm-p { animation: rmPulse var(--rm-dur) linear infinite; }
+.rm-anim .rm-pd { animation-delay: calc(var(--rm-dur) * -.5); }
+.rm-anim .rm-guide { animation: rmGuide var(--rm-dur) linear infinite; }
+.rm-anim .rm-scroll { animation: rmScroll var(--rm-dur) linear infinite; }
+.rm-svg.is-paused *, .is-paused .rm-svg *, .rm-svg.rm-off * { animation-play-state: paused !important; }
+@keyframes rmPulse { 0%, 10% { opacity: var(--rm-pulse-lo, .62); } 45%, 55% { opacity: 1; } 100% { opacity: var(--rm-pulse-lo, .62); } }
+@keyframes rmGuide { 0% { opacity: .3; } 10%, 45% { opacity: .85; } 62%, 100% { opacity: .3; } }
+@keyframes rmScroll { from { transform: translateX(0); } to { transform: translateX(-36px); } }
+
+/* Movimento reduzido: o palco começa pausado; ao tocar "Tocar" o JS põe .rm-force e a animação volta
+   (vence a regra global do style-v2.css que zera animações). */
+@media (prefers-reduced-motion: reduce) {
+  .rm-svg.rm-force .rm-a, .rm-svg.rm-force .rm-p, .rm-svg.rm-force .rm-guide, .rm-svg.rm-force .rm-scroll {
+    animation-duration: var(--rm-dur) !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* ---- Miniatura tocável (editor de rotina, biblioteca, treino ativo) ---- */
+.rm-thumb-btn {
+  position: relative; flex: none; padding: 0; margin: 0; border: 0; background: transparent; color: inherit;
+  border-radius: var(--r-md); cursor: pointer; line-height: 0;
+  min-width: var(--touch); min-height: var(--touch); display: inline-flex; align-items: center; justify-content: center;
+  -webkit-touch-callout: none;
+}
+.rm-thumb-btn .rm-svg { border-radius: var(--r-md); }
+.rm-thumb-btn:active { transform: scale(.96); }
+.rm-thumb-btn:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+.rm-badge {
+  position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 999px;
+  background: var(--accent, var(--c-treino)); color: var(--on-accent);
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px var(--rm-badge-ring, var(--card)); pointer-events: none;
+}
+.rm-badge .rs-ico, .rm-badge svg { fill: currentColor; stroke: none; margin-left: 1px; }
+.rb-item .rm-badge { --rm-badge-ring: var(--elev); }
+
+/* Linha da biblioteca: a linha deixa de ser um <button> único (não pode haver botão dentro de botão). */
+.lib-row { display: flex; align-items: center; gap: var(--sp-3); border-bottom: 1px solid var(--border); min-height: 56px; padding: 6px 0; }
+.lib-row:last-child { border-bottom: 0; }
+.lib-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3); border: 0; background: transparent; color: inherit; text-align: left; padding: 4px 0; min-height: var(--touch); cursor: pointer; }
+.lib-row-main:hover .tap-title { color: var(--accent); }
+
+/* ---- Palco "Como executar" (sheet e #treino/exercicio/<id>) ---- */
+.rm-stage-wrap { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.rm-stage {
+  position: relative; height: clamp(220px, 62vw, 260px); border-radius: var(--r-lg);
+  background: var(--rm-stage); border: 1px solid var(--border); overflow: hidden;
+}
+.rm-pane { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px 8px 54px; }
+.rm-pane[hidden] { display: none; }
+.rm-pane .rm-stage-svg { width: 100%; height: 100%; }
+.rm-pane-musc { padding: 10px 8px 12px; }
+.rm-pane-musc .rs-bodymap { height: 100%; width: auto; max-width: 100%; }
+.rm-ctrl { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rm-ctrl[hidden] { display: none; }
+.rm-play {
+  width: var(--touch); height: var(--touch); border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.rm-play .rs-ico { fill: currentColor; }
+.rm-play .rs-ico-pause { fill: none; }
+.rm-speed { display: inline-flex; padding: 0; border-radius: 999px; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+.rm-speed button {
+  min-width: 54px; min-height: var(--touch); padding: 0 12px; border: 0; background: transparent; color: var(--muted);
+  font-size: var(--fs-sm); font-weight: var(--fw-semi); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.rm-speed button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.rm-play:focus-visible, .rm-speed button:focus-visible { outline: 2px solid var(--c-brand); outline-offset: -2px; }
+.rm-tags { gap: 6px; }
+.rm-cue { margin: 0; font-size: var(--fs-sm); line-height: var(--lh); color: var(--muted); }
+.rm-dica { margin: 0; font-size: var(--fs-sm); color: var(--ink); }
+.rm-knee { margin: 0; }
+@media (min-width: 900px) {
+  .rm-stage { height: 260px; }
+}
